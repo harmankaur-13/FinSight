@@ -272,7 +272,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 0 2px rgba(36, 94, 79, 0.2);
+  box-shadow: 0 0 0 2px rgba(26, 111, 160, 0.2);
 }
 
 .console-eyebrow {
@@ -345,7 +345,7 @@
 .console-input-col select:focus {
   border-color: var(--green);
   background: var(--surface);
-  box-shadow: 0 0 0 3px rgba(36, 94, 79, 0.12);
+  box-shadow: 0 0 0 3px rgba(26, 111, 160, 0.12);
   outline: none;
 }
 
@@ -497,7 +497,7 @@
 .savings-input-col input:focus {
   border-color: var(--green);
   background: var(--surface);
-  box-shadow: 0 0 0 3px rgba(36, 94, 79, 0.12);
+  box-shadow: 0 0 0 3px rgba(26, 111, 160, 0.12);
   outline: none;
 }
 

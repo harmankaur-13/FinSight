@@ -185,6 +185,26 @@ mindmap
   - Role-based guards prevent cross-persona URL tampering.
   - Shared content pages (`/news`, `/ratings`, `/features`, `/about`) dynamically adapt their navigation bar based on authentication state.
 
+### 3.9. Standalone Hardened Relational Database Architecture (`database/`)
+- **11 Core Tables + Migration Ledger**:
+  1. `users`: Core identity, persona role, and demo flag.
+  2. `user_profiles`: Investor profile, risk tolerance, and student-specific financial attributes.
+  3. `financial_accounts`: Segregated bank, demat, brokerage, treasury, and crypto accounts.
+  4. `portfolio_holdings`: Holdings supporting quantity/unit price and manual valuation modes.
+  5. `transactions`: Append-only financial transaction and reversal ledger.
+  6. `financial_goals`: Savings goals and milestone trackers.
+  7. `target_allocations`: Asset class target weight distribution for rebalancing drift detection.
+  8. `portfolio_value_history`: Time-series daily valuation snapshots.
+  9. `business_financial_details`: Working capital, revenue, runway, beta, volatility, and Sharpe ratios.
+  10. `technology_expenditure`: Enterprise cloud, SaaS, cybersecurity, and hardware capital expenditures.
+  11. `user_preferences`: UI theme, accent colors, currency format, and notification options.
+  12. `schema_migrations`: Versioned migration ledger (`version`, `name`, `applied_at`, `status`).
+- **Engine-Level Immutability**: `BEFORE UPDATE` and `BEFORE DELETE` triggers reject transaction tampering with SQLSTATE 45000.
+- **Mathematical Reversal Validation**: `trg_transactions_before_insert` enforces exact mirrored accounting fields (`gross`, `fee`, `tax`), sign offset negation (`net_amount = -orig.net_amount`), and anti-chaining guards.
+- **Structural Ownership Matrix**: Composite foreign keys guarantee that holdings, accounts, and transactions cannot cross user boundaries.
+- **Referential Action Duality**: 7 core ledger foreign keys enforce `ON UPDATE RESTRICT ON DELETE RESTRICT`, while 7 peripheral tables use `ON UPDATE CASCADE ON DELETE CASCADE`.
+- **Permanent Deployment (`finsight_db`)**: Permanently installed and verified on local MySQL Community Server 9.7.1 on port 3306.
+
 ---
 
 ## 4. Summary of Codebase Changes & Why We Did That
@@ -199,7 +219,9 @@ mindmap
 | **Finnhub News Service** | Created `services/newsApi.js` with category normalization and error handling. | Replaced static mock text with real-time global financial news while adding fallback circuits for offline reliability. |
 | **TejHQ Stock API** | Created `services/ratingsApi.js` with symbol whitelist validation and INR currency formatting. | Provides live daily market prices for 12 top Indian equities without requiring paid backend subscriptions. |
 | **Floating Settings & Profile** | Added `FloatingSettings.jsx`, `/settings` page, and `formatHumanName()` helper. | Gives users instant access to profile settings without interrupting dashboard analysis, and formats human names cleanly from raw email addresses. |
-| **Automated Testing** | Developed 8 test suites with 132 unit and integration tests in Vitest. | Verifies all mathematical calculations, API fallback circuits, route guards, and UI components with sub-second execution (886ms). |
+| **Phase 2.1 Test Expansion** | Added multi-persona journey integration tests (`phase2_1BrowserAndIntegrity.test.jsx`, `realUserDataFlowIntegration.test.jsx`, `dataFlowAndPersistence.test.jsx`). | Expands test coverage to 258 tests across 17 suites, verifying end-to-end calculations, route guards, and account data isolation. |
+| **Phase 3.0 Database Architecture** | Created `database/schema.sql`, `seed.sql`, `verify.sql`, `migrations/`, and `run_all_integrity_tests.sh`. | Provides production-ready relational data persistence with append-only ledger immutability and composite cross-user ownership. |
+| **Phase 3.1 Permanent Installation** | Safely deployed and verified `finsight_db` on permanent local MySQL 9.7.1 server. | Establishes a verified, standalone MySQL database on port 3306 while keeping the React frontend cleanly decoupled. |
 
 ---
 
@@ -211,9 +233,11 @@ Build System:           Vite 5.4.3 (ESM, Fast HMR, Rollup Bundler)
 Routing Engine:         React Router DOM 6.26.2 (Nested Routes, Protected Guards)
 Styling Architecture:   Vanilla CSS3 Design Tokens (Light/Dark Themes, Glassmorphism)
 Charting & Visuals:     Recharts 3.10.1 & Custom SVG Donut Charts
-State & Persistence:    React Context (ThemeContext) + Custom Hook (useFinanceData) + LocalStorage
+Frontend Persistence:   React Context (ThemeContext) + Custom Hook (useFinanceData) + LocalStorage
+Relational Database:    MySQL Community Server 9.7.1 (finsight_db, InnoDB, Immutable Ledger Triggers)
 External APIs:          Finnhub Market News API & TejHQ Daily OHLCV NSE Quotes API
-Testing Framework:      Vitest 2.1.9 (132 Tests, 8 Suites, 100% Passing)
+Frontend Testing:       Vitest 2.1.9 (258 Tests, 17 Suites, 100% Passing) + Playwright E2E
+Database Testing:       Automated Integrity Runner (72 Integrity Tests, 100% Passing)
 ```
 
 ---
@@ -221,7 +245,9 @@ Testing Framework:      Vitest 2.1.9 (132 Tests, 8 Suites, 100% Passing)
 ## 6. Verification & Quality Assurance
 
 FinSight has been thoroughly validated across multiple testing dimensions:
-- **Unit & Mathematical Testing:** `financialCalculations.test.mjs` validates 33 distinct mathematical edge cases including division by zero, rounding precision, and buy-only cash scaling.
-- **API & Mock Testing:** `newsApi.test.js` and `ratingsApi.test.js` validate HTTP error statuses (429, 401, 500), malformed payloads, rate limits, and ticker whitelists.
-- **Component & Integration Testing:** `Settings.test.jsx`, `Ratings.test.jsx`, `FloatingSettings.test.jsx`, and `ProtectedRoute.test.jsx` verify user interactions, tab switching, and route protection.
-- **Production Build:** Verified with `npm run build` producing optimized, tree-shaken static assets ready for deployment.
+- **Unit & Mathematical Testing:** `financialCalculations.test.mjs` validates 67 distinct mathematical edge cases including division by zero, rounding precision, cash allocation, and buy-only trade scaling.
+- **API & Circuit Fallback Testing:** `newsApi.test.js` and `ratingsApi.test.js` validate HTTP error statuses (429, 401, 500), malformed payloads, rate limits, and ticker whitelists.
+- **Component & Integration Testing:** Verified across 17 test suites covering user journeys, settings preferences, ratings filters, and route protection guards.
+- **Database Integrity Testing:** `database/tests/run_all_integrity_tests.sh` executes 72 tests covering composite ownership, ledger mutation rejection, reversal accounting, cascading updates, seed rollback, and migration validation.
+- **Permanent Server Verification:** `database/verify.sql` executed against local MySQL 9.7.1 (`finsight_db`), validating all 11 tables, 14 foreign keys, triggers, and demo data row counts.
+- **Production Build:** Verified with `npm run build` compiling in ~1-2s with zero build warnings or errors.

@@ -51,13 +51,19 @@ graph TD
             ValHist[valueHistory.js]
         end
 
-        subgraph Storage_Layer [Local-First Persistence]
-            LSUser[(finsight_user)]
-            LSFinData[(finsight_financial_data)]
-            LSAccounts[(finsight_accounts)]
-            LSSettings[(finsight_settings)]
-            LSHistory[(finsight_value_history)]
-            LSTheme[(finsight_theme)]
+        subgraph Storage_Layer [Dual Storage & Data Architecture]
+            subgraph Client_Persistence [Local-First Client Storage]
+                LSUser[(finsight_user)]
+                LSFinData[(finsight_financial_data)]
+                LSAccounts[(finsight_accounts)]
+                LSSettings[(finsight_settings)]
+                LSHistory[(finsight_value_history)]
+                LSTheme[(finsight_theme)]
+            end
+            subgraph Relational_DB [Standalone Relational Engine - MySQL 9.7.1]
+                DB_Finsight[(finsight_db: 11 Core Tables + Migrations Ledger)]
+                DB_Triggers[Immutability & Reversal Triggers]
+            end
         end
     end
 
@@ -79,7 +85,7 @@ graph TD
 
     FinanceHook --> MathCalc
     ChartComp --> ValHist
-    FinanceHook --> Storage_Layer
+    FinanceHook --> Client_Persistence
     ThemeCtx --> LSTheme
 
     NewsPage --> FinnhubAPI
@@ -372,29 +378,67 @@ Where:
 
 ## 8. Testing Architecture & Verification Matrix
 
-FinSight utilizes **Vitest** for fast, native ES Module unit and component testing.
+FinSight utilizes **Vitest** for native ES Module unit, component, and user-journey integration testing, paired with **Playwright** for browser-level E2E journeys, and an isolated bash test runner for the MySQL relational engine.
 
 ```mermaid
-pie title FinSight Test Distribution (132 Total Tests)
-    "Financial Math & Rebalancing (33)" : 33
+pie title FinSight Vitest Test Distribution (258 Total Tests)
+    "Financial Math & Rebalancing (67)" : 67
+    "Data Flow & Persistence Integration (24)" : 24
     "TejHQ Stock API Service (23)" : 23
+    "Portfolio Value History (19)" : 19
+    "Real User Data Flow Integration (16)" : 16
     "News API Service (16)" : 16
     "Protected Route & Auth Guards (15)" : 15
-    "Portfolio Value History (15)" : 15
-    "Settings Page & Tabs (13)" : 13
+    "Settings Page & Preferences (13)" : 13
+    "Floating Settings Panel (9)" : 9
     "Ratings Page UI (9)" : 9
-    "Floating Settings Widget (8)" : 8
+    "Phase 2 Data Integrity Integration (8)" : 8
+    "Landing Page UI (8)" : 8
+    "News Page UI (7)" : 7
+    "Phase 2.1 Browser & Integrity Journeys (5)" : 5
+    "About Page UI (5)" : 5
+    "Onboarding Flow (3)" : 3
 ```
 
-### Test Suites Breakdown:
-1. `src/utils/financialCalculations.test.mjs` (33 tests): Validates portfolio valuation, profit/loss math, drift detection, buy/sell trade generation, buy-only cash scaling, and division-by-zero guards.
-2. `src/services/ratingsApi.test.js` (23 tests): Validates symbol whitelist, currency formatting, JSON row normalization, network errors, and date-sorting extraction.
-3. `src/services/newsApi.test.js` (16 tests): Validates category normalization, date formatting, read-time word counts, HTTP 429/401 handling, and offline fallback.
-4. `src/components/ProtectedRoute.test.jsx` (15 tests): Tests unauthenticated redirection, onboarding interception, and role-based access gating.
-5. `src/utils/valueHistory.test.js` (15 tests): Tests daily snapshot deduplication, 365-day cap, 1M/6M/1Y timeframe filtering, and projected curve generation.
-6. `src/pages/Settings/Settings.test.jsx` (13 tests): Tests 5-tab switching, persona preference isolation, theme toggling, and data reset safeguards.
-7. `src/pages/Ratings/Ratings.test.jsx` (9 tests): Tests live vs offline quote rendering, sector filtering, and search filtering.
-8. `src/components/FloatingSettings.test.jsx` (8 tests): Tests slide-over drawer toggling, focus trapping, Escape key closing, and outside click detection.
+### 8.1. Frontend Test Suites Breakdown (17 Suites, 258 Tests):
+1. `src/utils/financialCalculations.test.mjs` (67 tests): Mathematical edge cases, division-by-zero guards, cash allocations, asset distributions, and buy-only trade generation.
+2. `src/tests/dataFlowAndPersistence.test.jsx` (24 tests): Multi-account data persistence, state transitions, and localStorage synchronization.
+3. `src/services/ratingsApi.test.js` (23 tests): Symbol whitelist validation, INR formatting, JSON row normalization, and network error circuits.
+4. `src/utils/valueHistory.test.js` (19 tests): Daily snapshot deduplication, 365-day cap, 1M/6M/1Y timeframe filtering, and growth curves.
+5. `src/tests/realUserDataFlowIntegration.test.jsx` (16 tests): Real-world multi-persona user journeys and cross-account data isolation.
+6. `src/services/newsApi.test.js` (16 tests): Category normalization, date formatting, read-time computation, and HTTP 429 fallback.
+7. `src/components/ProtectedRoute.test.jsx` (15 tests): Unauthenticated redirection, onboarding interception, and role-based gating.
+8. `src/pages/Settings/Settings.test.jsx` (13 tests): 5-tab switching, persona preference isolation, theme toggling, and data reset safeguards.
+9. `src/components/FloatingSettings.test.jsx` (9 tests): Slide-over drawer toggling, focus trapping, Escape key closing, and outside click detection.
+10. `src/pages/Ratings/Ratings.test.jsx` (9 tests): Live vs offline quote rendering, sector filtering, and search filtering.
+11. `src/tests/phase2DataIntegrityIntegration.test.jsx` (8 tests): State integrity and transaction consistency validation.
+12. `src/pages/Landing/Landing.test.jsx` (8 tests): Hero elements, persona selector tabs, and CTA button routing.
+13. `src/pages/News/News.test.jsx` (7 tests): Category tab filtering, live vs offline article cards, and external link security.
+14. `src/tests/phase2_1BrowserAndIntegrity.test.jsx` (5 tests): Comprehensive browser-level financial journeys across Student, Business, and Tech personas.
+15. `src/pages/About/About.test.jsx` (5 tests): Platform value propositions and engineering disclosures.
+16. `src/pages/Onboarding/Onboarding.test.jsx` (3 tests): Multi-step onboarding validation and persona profile generation.
+
+### 8.2. End-to-End Testing (Playwright):
+The `e2e/` test suite executes automated multi-persona browser sessions:
+- `e2e/student.spec.js`: Student savings, goals, and simulation workflows.
+- `e2e/business.spec.js`: Business treasury metrics, runway calculations, and holdings ledger.
+- `e2e/tech.spec.js`: Tech enterprise sector allocation, cost/loss risk, and acquisition simulator.
+- `e2e/account-isolation.spec.js`: Cross-account data leakage prevention.
+- `e2e/missing-vs-zero.spec.js`: Explicit zero vs NULL visual differentiation.
+
+### 8.3. Relational Database Integrity Testing (MySQL):
+The `database/tests/run_all_integrity_tests.sh` runner executes **72 automated tests** against disposable MySQL 9.7.1 instances:
+- **Group 1–2 (Tests 1–6):** Structural composite cross-user ownership and transaction-holding account consistency.
+- **Group 3–4 (Tests 7–22):** Append-only immutable ledger triggers and mathematical reversal mirror/offset validation.
+- **Group 5–6 (Tests 23–41):** Inflow/outflow accounting check constraints and high-precision numeric types.
+- **Group 7 (Tests 42–46):** Dynamic seed safety and non-demo email isolation.
+- **Group 8 (Tests 47–57):** Migration 002 pre-validation DDL aborts and clean upgrade path.
+- **Group 9 (Tests 58–62):** Cascading update protections (`ON UPDATE RESTRICT` blocking parent key modification).
+- **Group 10 (Tests 63–65):** Safe-by-default test reset script safeguards (`test_reset.sql`).
+- **Group 11 (Tests 66–67):** Sequential migration version tracking and replay prevention.
+- **Group 12 (Test 68):** Atomic seed transaction rollback across all 11 core tables on exception.
+- **Group 13 (Test 69):** Localhost-only networking binding (`127.0.0.1`).
+- **Group 14 (Tests 70–72):** Post-validation check constraint verification and migration state preservation (`INSERT IGNORE`).
 
 ---
 

@@ -53,18 +53,30 @@ FinSight dynamically adapts its dashboard interface, metrics, and workflows to t
 
 ---
 
+### 8. Hardened Relational Database (Standalone MySQL Engine)
+- **11 Core Tables + Migration Ledger**: Full relational data model covering Users, Profiles, Financial Accounts, Portfolio Holdings, Transactions, Financial Goals, Target Allocations, Portfolio Value History, Business Financial Details, Technology Expenditure, User Preferences, and `schema_migrations`.
+- **Append-Only Immutable Ledger**: Hardware/trigger-enforced ledger protection with `BEFORE UPDATE` and `BEFORE DELETE` triggers rejecting transaction tampering.
+- **Reversal Validation Engine**: Mathematical mirror validation ensuring reversals negate net cash impacts (`net_amount = -orig.net_amount`) with zero-impact verification and anti-chaining guards.
+- **Composite Ownership Integrity**: Multi-column composite foreign keys (`user_id, account_id`, `user_id, account_id, holding_id`, `user_id, reversal_id`) guaranteeing complete tenant and account data segregation at the storage engine level.
+- **Referential Action Duality**: 7 core ledger foreign keys enforcing `ON UPDATE RESTRICT ON DELETE RESTRICT` (preventing indirect trigger bypass) balanced with 7 peripheral user foreign keys using `ON UPDATE CASCADE ON DELETE CASCADE`.
+- **Permanent Installation (`finsight_db`)**: Permanently installed and verified on MySQL Community Server 9.7.1 (port 3306) with 72 automated integrity tests passing.
+- **Decoupled Architecture**: MySQL operates as an independent backend-ready data store without direct coupling to the current React frontend.
+
+---
+
 ## Tech Stack
 
 | Category | Technologies |
 | :--- | :--- |
-| **Frontend Framework** | React 18 (Functional Components, Hooks) |
-| **Build Tool & Dev Server** | Vite 5 |
-| **Routing** | React Router DOM v6 (Nested Routes, Protected Route Guards, Adaptive Layouts) |
-| **Charts & Visualizations** | Recharts & Custom SVG Visualizations |
+| **Frontend Framework** | React 18.3.1 (Functional Components, Hooks, Context, Memoization) |
+| **Build Tool & Dev Server** | Vite 5.4.3 (ESM, Fast HMR, Rollup Bundler) |
+| **Routing** | React Router DOM v6.26.2 (Nested Routes, Protected Route Guards, Adaptive Layouts) |
+| **Charts & Visualizations** | Recharts 3.10.1 & Custom SVG Visualizations |
 | **Styling & Design System** | Vanilla CSS3 (Custom Properties / Design Tokens, Light/Dark Modes, Glassmorphism, Micro-animations) |
-| **State & Persistence** | React Context (`ThemeContext`), Custom Hooks (`useFinanceData`), LocalStorage |
-| **APIs & Data Services** | Finnhub Stock Quote & Market News APIs with resilient offline fallbacks |
-| **Testing** | Vitest (132 unit and integration tests across 8 test suites) |
+| **Frontend Persistence** | Local-First Architecture via Browser LocalStorage (`useFinanceData`, `ThemeContext`) |
+| **Relational Database** | MySQL Community Server 9.7.1 (`finsight_db`, InnoDB, `utf8mb4_unicode_ci`, Immutable Ledger Triggers) |
+| **APIs & Data Services** | Finnhub Stock Quote & Market News APIs, TejHQ Daily OHLCV NSE Quotes with offline circuit fallbacks |
+| **Testing** | Vitest 2.1.9 (**258 tests across 17 test suites**, 100% passing) + Playwright E2E + 72 Automated MySQL Integrity Tests |
 
 ---
 
@@ -72,6 +84,21 @@ FinSight dynamically adapts its dashboard interface, metrics, and workflows to t
 
 ```text
 FinSight/
+├── database/               # Standalone hardened MySQL database architecture
+│   ├── migrations/         # Sequential versioned migrations (001_initial_schema, 002_integrity_hardening)
+│   ├── tests/              # 72-test automated integrity runner on isolated disposable MySQL instances
+│   ├── README.md           # Comprehensive database architecture and operational runbook
+│   ├── schema.sql          # Complete DDL schema definition for fresh installations
+│   ├── seed.sql            # Atomic, safe, non-destructive dynamic demonstration seed data
+│   ├── test_reset.sql      # Safe-by-default test reset script (requires explicit confirmation)
+│   └── verify.sql          # 10-section automated catalog audit and persona verification suite
+├── docs/                   # Centralized engineering and architectural documentation hub
+│   ├── README.md           # Documentation index and navigation map
+│   ├── summary.md          # Comprehensive executive and functional summary
+│   ├── decision.md         # Chronological Architecture Decision Records (ADR) and change log
+│   ├── system.md           # Technical system design, component hierarchy, and data models
+│   └── flow.md             # Code execution, bootstrapping lifecycles, and data mutation pipelines
+├── e2e/                    # Playwright end-to-end multi-persona test scenarios
 ├── public/                 # Static assets, favicons, and media
 ├── src/
 │   ├── components/         # Reusable UI components, modals, and charts
@@ -81,11 +108,24 @@ FinSight/
 │   ├── layouts/            # Layout wrappers (AdaptiveLayout, DashboardLayout, PublicLayout)
 │   ├── pages/              # Application route views and dashboards
 │   ├── services/           # Market quotes and news API services
-│   ├── utils/              # Financial calculation logic and utilities
+│   ├── tests/              # Frontend unit, integration, and journey test suites
+│   ├── utils/              # Pure financial calculation logic and utilities
 │   ├── App.jsx             # Router and top-level route configuration
 │   ├── index.css           # Global design system, theme tokens, and typography
 │   └── main.jsx            # React root entry point
 ├── index.html              # HTML entry point
 ├── package.json            # Project dependencies and scripts
+├── playwright.config.js    # Playwright configuration
 └── vite.config.js          # Vite configuration
 ```
+
+---
+
+## Documentation Hub
+
+Explore the exhaustive engineering specifications inside [docs/](file:///Users/harman/Documents/FinSight/docs/):
+- **[docs/summary.md](file:///Users/harman/Documents/FinSight/docs/summary.md)**: Full platform mission, multi-persona specifications, and quality metrics.
+- **[docs/decision.md](file:///Users/harman/Documents/FinSight/docs/decision.md)**: Complete chronological change log and Architectural Decision Records (ADR).
+- **[docs/system.md](file:///Users/harman/Documents/FinSight/docs/system.md)**: System architecture, component trees, data models, and formula reference.
+- **[docs/flow.md](file:///Users/harman/Documents/FinSight/docs/flow.md)**: Bootstrapping sequence, state mutation pipelines, and API integration flows.
+- **[database/README.md](file:///Users/harman/Documents/FinSight/database/README.md)**: MySQL database architecture, schema migration ledger, and integrity verification runbook.

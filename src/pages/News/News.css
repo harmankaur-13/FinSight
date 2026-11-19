@@ -173,7 +173,7 @@
 .news-search-input:focus {
   outline: none;
   border-color: var(--green);
-  box-shadow: 0 0 0 3px rgba(36, 94, 79, 0.12);
+  box-shadow: 0 0 0 3px rgba(26, 111, 160, 0.12);
 }
 
 .news-search-clear {

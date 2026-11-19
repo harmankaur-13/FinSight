@@ -36,7 +36,10 @@ timeline
     2026-10-13 : Visual Assets & Branding : Favicons : Adaptive SVGs & Media assets
     2026-10-24 : News API Service : Finnhub live market feeds : Offline fallback circuit
     2026-10-25 : Stock Ratings Engine : TejHQ NSE live quotes : Whitelist security validation
-    2026-10-25 : Floating Settings & Profile : Discrete slide-over modal : Multi-persona preferences : 132 Vitest test suite
+    2026-10-25 : Floating Settings & Profile : Discrete slide-over modal : Multi-persona preferences
+    2026-11-05 : Phase 2.1 Test Expansion : Multi-persona journey tests : Vitest expanded to 258 tests
+    2026-11-14 : Phase 3.0 Relational DB : Hardened MySQL schema : Immutable ledger : 72 MySQL tests
+    2026-11-19 : Phase 3.1 Permanent Install : Verified on MySQL 9.7.1 : Decoupled standalone DB
 ```
 
 ---
@@ -244,6 +247,60 @@ Users had no unified way to update profile names, change avatars, switch active 
 
 ---
 
+### Milestone 9: Phase 2.1 — End-to-End Calculation Journeys & Test Expansion (November 5, 2026)
+*Relevant Commits:* `e9f745c`
+
+#### Problem Statement
+While individual utility functions had test coverage, full user journeys spanning multi-page financial calculations, target allocation drift, and cross-account data isolation required rigorous integration test suites to prevent regression during complex state transitions.
+
+#### Changes Implemented
+- Expanded automated testing from 132 tests across 8 suites to **258 tests across 17 test suites** in Vitest.
+- Created `src/tests/phase2_1BrowserAndIntegrity.test.jsx`: Complete browser-level user journey tests for Student, Business, and Tech Enterprise dashboards.
+- Created `src/tests/realUserDataFlowIntegration.test.jsx`: Multi-user session isolation and data persistence integrity tests.
+- Created `src/tests/phase2DataIntegrityIntegration.test.jsx` and `src/tests/dataFlowAndPersistence.test.jsx`.
+- Configured **Playwright E2E Test Suite** (`e2e/`) covering missing-vs-zero, business, tech, account isolation, and student user flows.
+
+#### Architectural Rationale & Why We Did That
+- **Why Multi-Persona Journey Tests:** Unit tests verify math in isolation, but financial trust requires guaranteeing that when a user adds a ₹4,00,000 equity holding, total portfolio value, sector weights, allocation donut slices, and rebalancing recommendations update simultaneously across the dashboard without state desynchronization.
+
+---
+
+### Milestone 10: Phase 3.0 — Hardened Standalone MySQL Database Architecture (November 14, 2026)
+*Relevant Commits:* `2052476`
+
+#### Problem Statement
+FinSight's local-first architecture required a comprehensive, enterprise-grade relational database design for future cloud backend services without compromising frontend independence or introducing premature coupling.
+
+#### Changes Implemented
+- Designed complete 11-table relational schema + `schema_migrations` tracking ledger in `database/schema.sql`.
+- Built append-only immutable ledger triggers (`trg_transactions_before_update`, `trg_transactions_before_delete`) strictly rejecting direct mutation or deletion of transactions.
+- Implemented reversal validation trigger (`trg_transactions_before_insert`) enforcing exact mirror accounting (`gross`, `fee`, `tax`), sign offset negation (`net_amount = -orig.net`), anti-chaining, anti-self-reference, and user/account consistency.
+- Enforced composite cross-user ownership: `(user_id, id)` on accounts/holdings/transactions, and `(user_id, account_id, id)` on transactions referencing holdings.
+- Architected foreign key referential action duality: 7 core ledger foreign keys enforcing `ON UPDATE RESTRICT ON DELETE RESTRICT` (preventing indirect trigger bypass) balanced with 7 user peripheral foreign keys maintaining `ON UPDATE CASCADE ON DELETE CASCADE`.
+- Built automated test runner `database/tests/run_all_integrity_tests.sh` executing **72 integrity tests** on disposable, isolated MySQL instances.
+- Kept MySQL completely decoupled from the React frontend (zero backend drivers, zero Express APIs, zero frontend modifications).
+
+#### Architectural Rationale & Why We Did That
+- **Why ON UPDATE RESTRICT on Ledger Tables:** In MySQL InnoDB, cascading updates (`ON UPDATE CASCADE`) bypass row-level triggers. If foreign keys cascaded updates, modifying parent `user_id` or `account_id` would silently alter historical ledger rows without firing `trg_transactions_before_update`. `RESTRICT` guarantees ledger immutability at the engine level.
+- **Why Standalone Decoupling:** Designing the database independently prevents prematurely locking the frontend into a specific backend framework, maintaining clean separation of concerns.
+
+---
+
+### Milestone 11: Phase 3.1 — Controlled Permanent Installation & Decoupled Verification (November 19, 2026)
+
+#### Problem Statement
+Deploying the standalone database to the user's permanent local MySQL 9.7.1 Community Server required strict safeguards: preventing accidental overwriting, verifying existing databases, avoiding hardcoded credentials, and validating structural integrity without modifying frontend code.
+
+#### Changes Implemented
+- Executed read-only environment verification: confirmed MySQL Community Server 9.7.1, port 3306, datadir `/usr/local/mysql/data`, socket `/tmp/mysql.sock`.
+- Verified database existence safeguard: verified `finsight_db` did not exist prior to deployment.
+- Deployed fresh-install schema `database/schema.sql` with `INSERT IGNORE` migration tracking.
+- Populated atomic demo seed data `database/seed.sql` for Student, Business, and Tech personas across all 11 tables with zero partial records.
+- Executed full 10-section catalog audit `database/verify.sql`, confirming 14 foreign keys, composite unique constraints, check constraints, immutability triggers, and reversal math on the permanent server.
+- Maintained zero coupling: React frontend remains local-first, independent, with all 258 Vitest tests passing.
+
+---
+
 ## 3. Technology Stack & Tool Selection Rationale
 
 | Layer | Technology | Alternatives Considered | Decisive Rationale for Selection |
@@ -253,8 +310,10 @@ Users had no unified way to update profile names, change avatars, switch active 
 | **Client Routing** | React Router DOM 6.26.2 | TanStack Router, Wouter | Industry standard for React SPAs; provides nested route layouts (`<Outlet />`), route redirection, and declarative protected route guards. |
 | **Styling & Theme** | Vanilla CSS3 Design System | TailwindCSS, Styled Components | 0KB runtime dependency overhead, maximum CSS variable flexibility, native light/dark mode cascading, and zero build tool lock-in. |
 | **Visualizations** | Recharts 3.10.1 & Custom SVG | Chart.js, D3.js | Recharts integrates natively with React lifecycles and responsive containers; custom SVGs provide lightweight, animatable donut charts. |
-| **State Persistence** | Custom Hooks + LocalStorage | Redux Toolkit, Zustand, Pinia | Eliminates external state management boilerplate; ensures local-first privacy (user data never leaves their browser). |
-| **Testing Harness** | Vitest 2.1.9 | Jest, Mocha | Native Vite integration, instant ESM execution, zero Babel configuration, sub-second execution for all 132 test cases. |
+| **Frontend Persistence** | Custom Hooks + LocalStorage | Redux Toolkit, Zustand, Pinia | Eliminates external state management boilerplate; ensures local-first privacy (user data never leaves their browser). |
+| **Relational Database** | MySQL 9.7.1 Community Server (`finsight_db`) | PostgreSQL, SQLite, MongoDB | Robust InnoDB transactional ACID guarantees, trigger-enforced immutable ledger, check constraints, and enterprise financial audit readiness. |
+| **Testing Harness** | Vitest 2.1.9 & Playwright | Jest, Cypress | Native Vite integration, instant ESM execution, 258 unit/integration tests running in ~1-2s, plus Playwright multi-persona E2E scenarios. |
+| **Database Test Runner** | Isolated Bash Runner (`run_all_integrity_tests.sh`) | Flyway, Liquibase, DbUp | Executes 72 integrity tests on disposable MySQL instances on custom ports (3307+) without risking permanent server data. |
 | **Market Data APIs** | Finnhub & TejHQ | Bloomberg, AlphaVantage, Yahoo Finance | Finnhub offers clean market news without CORS issues; TejHQ provides keyless daily NSE quotes for Indian equities. |
 
 ---
@@ -294,8 +353,12 @@ graph TD
         R --> W[generateProjectedGrowth]
     end
 
-    subgraph External_Layer [Persistence & APIs]
-        X[(Browser LocalStorage)]
+    subgraph Storage_Layer [Storage & Persistence Architecture]
+        X[(Browser LocalStorage - Local First)]
+        DB[(MySQL 9.7.1 finsight_db - Backend Ready)]
+    end
+
+    subgraph External_Layer [External Market APIs]
         Y[Finnhub News API]
         Z[TejHQ NSE Quotes API]
     end
@@ -330,12 +393,19 @@ External network calls in `services/newsApi.js` and `services/ratingsApi.js` wra
 2. The component renders curated offline fallback data from `mockData.js`.
 3. An amber/gray status badge notifies the user that offline reference data is active.
 
+### Pattern 4: Append-Only Immutable Ledger & Reversal Validation (MySQL)
+Financial records in `database/schema.sql` cannot be updated or deleted:
+1. `BEFORE UPDATE` and `BEFORE DELETE` triggers reject mutations with SQLSTATE 45000.
+2. Corrections must be recorded as explicit `reversal` transactions referencing the original transaction ID.
+3. The `trg_transactions_before_insert` trigger validates exact mirrored amounts and asserts that net cash impacts offset to zero.
+
 ---
 
 ## 5. Summary of Decision Log Verification
 
 All decisions outlined in this document have been validated through our automated test harness:
-- **8 Test Suites:** All passed.
-- **132 Unit & Integration Tests:** All passed.
-- **Execution Speed:** 886 milliseconds.
-- **Production Build:** Clean compilation via `vite build`.
+- **Frontend Vitest Test Suite:** **17 Test Suites, 258 Tests, 100% Passing** (~1-2s execution).
+- **Playwright E2E Suite:** Automated browser verification across persona journeys.
+- **MySQL Database Integrity Suite:** **72 Automated Integrity Tests, 100% Passing** on isolated disposable instances.
+- **Permanent MySQL Server:** Clean installation and catalog verification on MySQL 9.7.1 (`finsight_db`).
+- **Production Build:** Clean compilation via `vite build` (0 warnings, 0 errors).

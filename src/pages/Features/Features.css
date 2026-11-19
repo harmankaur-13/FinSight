@@ -32,7 +32,7 @@
   text-transform: uppercase;
   color: var(--accent-text);
   background: var(--green-subtle);
-  border: 1px solid rgba(39, 102, 83, 0.2);
+  border: 1px solid rgba(27, 96, 144, 0.2);
   padding: 6px 14px;
   border-radius: 999px;
   margin-bottom: 20px;
@@ -139,7 +139,7 @@
 }
 
 [data-theme="dark"] .features-browser-badge {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-browser-content {
@@ -274,7 +274,7 @@
 }
 
 [data-theme="dark"] .features-check-icon {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 /* --------------------------------------------------------------------------
@@ -339,7 +339,7 @@
 }
 
 [data-theme="dark"] .features-status-pill.success {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-status-pill.warning {
@@ -388,7 +388,7 @@
 }
 
 [data-theme="dark"] .features-kpi-gain {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-progress-stack {
@@ -550,7 +550,7 @@
 }
 
 [data-theme="dark"] .features-drift-badge.balanced {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-drift-track {
@@ -684,7 +684,7 @@
 }
 
 [data-theme="dark"] .features-news-context-tag {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 /* Section 4 Specific Composition: Illustrative Research Sandbox */
@@ -769,7 +769,7 @@
 }
 
 [data-theme="dark"] .features-rating-pill.buy {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-rating-pill.accumulate {
@@ -871,7 +871,7 @@
   justify-content: space-between;
   padding: 10px 14px;
   background: var(--green-light);
-  border: 1px solid rgba(39, 102, 83, 0.2);
+  border: 1px solid rgba(27, 96, 144, 0.2);
   border-radius: 8px;
 }
 
@@ -883,7 +883,7 @@
 }
 
 [data-theme="dark"] .features-sim-output-val {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 /* --------------------------------------------------------------------------
@@ -956,11 +956,11 @@
 .features-perspective-card.student .features-perspective-badge {
   background: var(--green-light);
   color: var(--green-dark);
-  border-color: rgba(39, 102, 83, 0.2);
+  border-color: rgba(27, 96, 144, 0.2);
 }
 
 [data-theme="dark"] .features-perspective-card.student .features-perspective-badge {
-  color: #3ea083;
+  color: #5dade2;
 }
 
 .features-perspective-card.business .features-perspective-badge {

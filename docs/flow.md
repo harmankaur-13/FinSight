@@ -4,13 +4,13 @@
 > **Repository:** `harmankaur-13/FinSight`  
 > **Document:** `flow.md`  
 > **Author & Lead Developer:** Harman Kaur & Team  
-> **Date:** October 2026
+> **Date:** October 2026 (Updated November 2026 — Phase 3.1 Hardened Relational Architecture)
 
 ---
 
 ## 1. High-Level Execution Overview
 
-FinSight is an entirely client-side, local-first Single-Page Application (SPA). There is no intermediary Node.js or Express backend server; all routing, business logic, state derivation, mathematical rebalancing, and external API integrations execute directly within the user's browser runtime.
+FinSight employs a dual architectural model: a **local-first client-side Single-Page Application (SPA)** built with React 18 and Vite for immediate, zero-latency user interaction, paired with an **independent, enterprise-grade hardened relational database architecture** in `database/` targeting MySQL 8.0+ / 9.7.1+. There is zero coupling between the frontend and MySQL (no Node.js/Express server or client database drivers); the database is structured as an enterprise-grade standalone engine ready for future production microservices. All frontend routing, business logic, state derivation, mathematical rebalancing, and external API integrations execute directly within the user's browser runtime.
 
 ```mermaid
 flowchart TD
@@ -367,3 +367,218 @@ sequenceDiagram
 | `ratingsApi.js` | `normalizeTejHqRow()` | `symbol`, `row` | Quote object | Extracts latest closing price and computes change vs previous close. |
 | `ratingsApi.js` | `formatCurrencyINR()` | `amount` | String (`"₹1,840.50"`) | Formats numeric price into standard Indian Rupee notation. |
 | `Settings.jsx:handleSave()` | `updateProfile()` | `profileData` | None | Persists updated user name, avatar, and persona preferences to `localStorage`. |
+
+---
+
+## 10. Standalone Relational Database Execution & Lifecycle Flow (`database/`)
+
+FinSight's database layer operates as a completely decoupled, standalone relational engine in `database/`. It is hardened for strict multi-role financial integrity, ledger immutability, mathematical reversal accounting, composite cross-user security, and migration reproducibility.
+
+```mermaid
+flowchart TD
+    subgraph Frontend_Runtime [Client-Side Browser Runtime]
+        ReactUI[React 18 SPA Components] --> LocalHooks[useFinanceData Hook]
+        LocalHooks <--> BrowserStorage[(Browser localStorage)]
+    end
+
+    subgraph Decoupled_Boundary [Architectural Isolation Barrier - Zero Coupling]
+        DirectionCross[No Node.js / No Express / No Client DB Drivers]
+    end
+
+    subgraph Database_Runtime [Standalone MySQL 9.7.1 Relational Engine]
+        DBClient[DB CLI / Future Microservice] --> SchemaEngine[database/schema.sql or migrations/]
+        SchemaEngine --> FinsightDB[(MySQL Database: finsight_db)]
+        FinsightDB --> CoreLedger[Immutable Ledger Tables: transactions, financial_accounts, portfolio_holdings]
+        FinsightDB --> PeripheralTables[User Peripherals: user_profiles, financial_goals, user_preferences, etc.]
+        FinsightDB --> MigrationsLedger[(schema_migrations)]
+    end
+```
+
+### 10.1 Database Installation & Migration Pipeline Flow
+
+The database supports two execution pathways:
+1. **Fresh Installation (`schema.sql`):** Builds all 11 core tables, 14 foreign keys, 13 constraints, 3 triggers, and initializes `schema_migrations` with `INSERT IGNORE`.
+2. **Sequential Migration Pipeline (`migrations/001_initial_schema.sql` -> `002_integrity_hardening.sql`):** Upgrades existing databases while enforcing pre-validation and post-validation gates.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Admin as Database Admin / CLI
+    participant Mig001 as 001_initial_schema.sql
+    participant Mig002 as 002_integrity_hardening.sql
+    participant PreVal as sp_validate_phase3_data()
+    participant DDL as Migration DDL Runner
+    participant PostVal as sp_post_validate_phase3_migration()
+    participant Ledger as schema_migrations Table
+
+    Admin->>Mig001: Execute baseline schema
+    Mig001->>Ledger: Insert ('001', '001_initial_schema', 'applied')
+    Admin->>Mig002: Execute integrity hardening migration
+    Mig002->>Ledger: Check if version '001' is applied
+    alt Baseline 001 missing
+        Mig002-->>Admin: Abort: "Baseline migration 001 must be applied first"
+    else Baseline 001 applied
+        Mig002->>Ledger: Check if version '002' already applied
+        alt Migration 002 already applied
+            Mig002-->>Admin: Abort: "Migration 002 already applied"
+        else Ready to migrate
+            Mig002->>Ledger: Record ('002', 'in_progress')
+            Mig002->>PreVal: Run 10 pre-validation sanity checks
+            alt Pre-validation fails (orphans, mismatched accounts, bad reversals)
+                PreVal-->>Mig002: SIGNAL SQLSTATE '45000' with detailed error
+                Mig002->>Ledger: Update ('002', 'failed')
+                Mig002-->>Admin: Abort before modifying any DDL structure
+            else Pre-validation passes
+                Mig002->>DDL: Apply composite keys, foreign keys & triggers
+                DDL-->>Mig002: DDL statements complete
+                Mig002->>PostVal: Execute post-validation check
+                PostVal->>PostVal: Query information_schema for 13 constraints & 3 triggers
+                alt Missing any constraint (e.g. chk_transactions_accounting_net) or trigger
+                    PostVal-->>Mig002: SIGNAL SQLSTATE '45000' ("Post-validation failed")
+                    Mig002->>Ledger: Update ('002', 'failed')
+                    Mig002-->>Admin: Abort: Status marked failed
+                else All 13 constraints & 3 triggers verified
+                    PostVal-->>Mig002: Post-validation successful
+                    Mig002->>Ledger: Update ('002', 'applied', applied_at = NOW())
+                    Mig002-->>Admin: Migration 002 successfully completed
+                end
+            end
+        end
+    end
+```
+
+### 10.2 Runtime Transaction Validation & Ledger Immutability Flow
+
+Financial transactions in `finsight_db` are governed by strict database-level triggers to guarantee that historical records cannot be silently mutated, forged, or deleted:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client as DB Session / Client
+    participant TxTable as transactions Table
+    participant TrgInsert as trg_transactions_before_insert
+    participant TrgUpdate as trg_transactions_before_update
+    participant TrgDelete as trg_transactions_before_delete
+
+    rect rgb(240, 248, 255)
+        note over Client, TrgInsert: Path A: Inserting a Standard or Reversal Transaction
+        Client->>TxTable: INSERT INTO transactions (user_id, account_id, holding_id, ...)
+        TxTable->>TrgInsert: Execute BEFORE INSERT trigger
+        TrgInsert->>TrgInsert: Verify holding exists and belongs to (user_id, account_id)
+        alt is_reversal = TRUE
+            TrgInsert->>TrgInsert: Validate reversal_of_transaction_id IS NOT NULL
+            TrgInsert->>TrgInsert: Confirm original transaction exists
+            TrgInsert->>TrgInsert: Confirm original is NOT itself a reversal (no chaining)
+            TrgInsert->>TrgInsert: Confirm original has not already been reversed (1:1 idempotency)
+            TrgInsert->>TrgInsert: Confirm user_id, account_id, holding_id match original
+            TrgInsert->>TrgInsert: Confirm quantity, unit_price, fee match original
+            TrgInsert->>TrgInsert: Confirm opposite transaction type (BUY <-> SELL_REVERSAL, etc.)
+            TrgInsert->>TrgInsert: Confirm mathematical negation (net_amount = -orig.net_amount)
+            alt Any check fails
+                TrgInsert-->>Client: SIGNAL SQLSTATE '45000' (Reversal validation error)
+            else Reversal valid
+                TrgInsert->>TxTable: Insert row into ledger
+                TxTable-->>Client: Success: Transaction inserted
+            end
+        else is_reversal = FALSE
+            TrgInsert->>TxTable: Insert standard transaction row into ledger
+            TxTable-->>Client: Success: Transaction inserted
+        end
+    end
+
+    rect rgb(255, 240, 240)
+        note over Client, TrgUpdate: Path B: Attempted Ledger Mutation (UPDATE)
+        Client->>TxTable: UPDATE transactions SET net_amount = 9999 WHERE id = 10
+        TxTable->>TrgUpdate: Execute BEFORE UPDATE trigger
+        TrgUpdate-->>Client: SIGNAL SQLSTATE '45000' ("Transactions ledger is append-only. Modification is prohibited...")
+    end
+
+    rect rgb(255, 240, 240)
+        note over Client, TrgDelete: Path C: Attempted Ledger Deletion (DELETE)
+        Client->>TxTable: DELETE FROM transactions WHERE id = 10
+        TxTable->>TrgDelete: Execute BEFORE DELETE trigger
+        TrgDelete-->>Client: SIGNAL SQLSTATE '45000' ("Transactions ledger is append-only. Deletion is prohibited...")
+    end
+```
+
+### 10.3 Atomic Seed Execution Flow (`database/seed.sql`)
+
+The demonstration seed script dynamically generates balanced portfolios across all three personas without hardcoding primary keys, wrapped in an atomic rollback block:
+
+```mermaid
+flowchart TD
+    StartSeed([Execute database/seed.sql]) --> CheckEnv{Target DB is valid?}
+    CheckEnv -->|No| AbortSeed[Abort Execution]
+    CheckEnv -->|Yes| StartTx[START TRANSACTION]
+
+    StartTx --> DeclHandler[Declare EXIT HANDLER for SQLEXCEPTION: ROLLBACK; RESIGNAL;]
+    DeclHandler --> InsertUsers[Insert 3 Demo Users: Student, Business, Tech]
+    InsertUsers --> ResolveIDs[Dynamically Resolve user_id via email]
+    ResolveIDs --> SeedProfiles[Seed user_profiles]
+    SeedProfiles --> SeedAccounts[Seed financial_accounts]
+    SeedAccounts --> SeedHoldings[Seed portfolio_holdings with user_id, account_id]
+    SeedHoldings --> SeedTxns[Seed transactions matching holding & account references]
+    SeedTxns --> SeedGoals[Seed financial_goals]
+    SeedGoals --> SeedAlloc[Seed target_allocations summing to 100%]
+    SeedAlloc --> SeedHistory[Seed portfolio_value_history]
+    SeedHistory --> SeedBiz[Seed business_financial_details]
+    SeedBiz --> SeedTech[Seed technology_expenditure]
+    SeedTech --> SeedPrefs[Seed user_preferences]
+
+    SeedPrefs --> AnyError{Any SQLEXCEPTION triggered?}
+    AnyError -->|Yes| Rollback[Execute ROLLBACK: 0 rows retained across all 11 tables]
+    AnyError -->|No| Commit[Execute COMMIT: All 11 tables populated atomically]
+    Rollback --> EndSeed([Exit with Error])
+    Commit --> SuccessSeed([Exit Success])
+```
+
+### 10.4 Automated 72-Test Integrity Runner Flow (`database/tests/run_all_integrity_tests.sh`)
+
+All MySQL tests execute inside an ephemeral, isolated MySQL daemon running on an unprivileged port and dedicated socket, completely separated from port 3306:
+
+```mermaid
+flowchart TD
+    InitTest([Run run_all_integrity_tests.sh]) --> FindBin[Locate mysqld & mysql binaries]
+    FindBin --> SetupSandbox[Create temp dir /tmp/finsight_test_XXXXXX]
+    SetupSandbox --> StartDaemon[Start mysqld on dynamic port with --bind-address=127.0.0.1]
+    StartDaemon --> WaitSocket{Socket ready?}
+    WaitSocket -->|Timeout| KillFail[Fail & cleanup]
+    WaitSocket -->|Ready| RunGroups[Execute 14 Test Groups]
+
+    subgraph TestGroups [14 Automated Test Groups - 72 Tests]
+        RunGroups --> G1[G1: Schema DDL & Constraints - Tests 1-13]
+        G1 --> G2[G2: Ledger Immutability Triggers - Tests 14-16]
+        G2 --> G3[G3: Reversal Validation Engine - Tests 17-25]
+        G3 --> G4[G4: Cross-User Composite Ownership - Tests 26-28]
+        G4 --> G5[G5: Account-to-Holding Alignment - Tests 29-30]
+        G5 --> G6[G6: Dynamic Seed Execution - Tests 31-41]
+        G6 --> G7[G7: Persona Role Consistency - Tests 42-46]
+        G7 --> G8[G8: Migration 001 -> 002 Prevalidation - Tests 47-57]
+        G8 --> G9[G9: Parent-Key Cascade Protections - Tests 58-62]
+        G9 --> G10[G10: test_reset.sql Safety Guarantees - Tests 63-65]
+        G10 --> G11[G11: Migration Tracking & Replay - Tests 66-67]
+        G11 --> G12[G12: Atomic Seed Rollback on SQLEXCEPTION - Test 68]
+        G12 --> G13[G13: Localhost-Only Network Binding - Test 69]
+        G13 --> G14[G14: Post-Validation Check Constraint & Migration Safety - Tests 70-72]
+    end
+
+    G14 --> StopDaemon[Gracefully stop isolated mysqld]
+    StopDaemon --> CleanupDir[Remove /tmp/finsight_test_XXXXXX directory]
+    CleanupDir --> ReportResult{72/72 Tests Passed?}
+    ReportResult -->|Yes| AllGreen([Exit Code 0: All Tests Passed])
+    ReportResult -->|No| RedReport([Exit Code 1: Test Failure Detected])
+```
+
+---
+
+## 11. Ongoing Documentation Maintenance Protocol
+
+To ensure documentation remains permanently synchronized with the codebase, any future modifications must follow this continuous synchronization protocol:
+
+1. **Synchronous Update Rule:** Whenever any feature, test suite, or database schema migration is created or updated, the corresponding documentation files must be updated in the same development phase before closing the task.
+2. **Central Hub (`README.md`):** Keep test coverage counts (Vitest and MySQL), tech stack versions, project directory listings, and top-level architecture descriptions aligned.
+3. **Architecture Decisions (`docs/decision.md`):** Log every new architectural shift, milestone, security rule, or storage pattern with its context, rationale, and consequences.
+4. **Executive & Quality Assurance (`docs/summary.md`):** Update persona statistics, verification status, metrics tables, and tech stack details.
+5. **System Specifications (`docs/system.md`):** Maintain updated entity diagrams, component trees, mathematical formulas, and the detailed testing breakdown matrix.
+6. **Execution & Lifecycle (`docs/flow.md`):** Maintain sequence and flow diagrams for application startup, route resolution, state mutations, external APIs, and database migrations.
+7. **Database Operations (`database/README.md`):** Keep DDL specifications, foreign key referential matrices, migration procedures, and test suite logs up to date.
