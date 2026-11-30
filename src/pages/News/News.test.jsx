@@ -97,6 +97,15 @@ describe('News Page layout and intelligence rendering', () => {
     expect(cloudArticles.some((a) => a.related.includes('INFY'))).toBe(true);
   });
 
+  it('renders Curated Research Archive status banner in offline or fallback mode', () => {
+    const html = renderToString(<News initialArticles={NEWS_DATA} />);
+
+    expect(html).toContain('news-feed-status-strip fallback');
+    expect(html).toContain('Curated Research Archive');
+    expect(html).toContain('Offline Fallback');
+    expect(html).toContain('Retry Connection');
+  });
+
   it('strictly adheres to zero-emoji policy and contains no unicode emoji characters', () => {
     const html = renderToString(<News />);
 

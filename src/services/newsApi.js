@@ -137,18 +137,26 @@ export function normalizeFinnhubArticle(raw, index = 0) {
  * @throws {Error} Clear, descriptive error if key is missing, network fails, or rate limit hit
  */
 export async function fetchMarketNews(category = 'general', customApiKey = null) {
-  // Step 1: Read API key from Vite environment variables (or test override)
-  const apiKey = (customApiKey !== null ? customApiKey : import.meta.env.VITE_FINNHUB_API_KEY) || '';
+  // Step 1: Read API key safely from environment (or test override)
+  let rawKey = '';
+  if (customApiKey !== null && customApiKey !== undefined) {
+    rawKey = String(customApiKey);
+  } else if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_FINNHUB_API_KEY) {
+    rawKey = String(import.meta.env.VITE_FINNHUB_API_KEY);
+  }
+
+  // Sanitize: trim whitespace and remove potential wrapping quotes (e.g. from pasted Vercel env values)
+  const apiKey = rawKey.trim().replace(/^["']|["']$/g, '').trim();
 
   // Step 2: Validate API key before initiating any network request
-  if (!apiKey || apiKey.trim() === '' || apiKey.trim() === 'your_finnhub_api_key_here') {
-    throw new Error('Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file.');
+  if (!apiKey || apiKey === 'your_finnhub_api_key_here') {
+    throw new Error('Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file or Vercel environment variables.');
   }
 
   // Step 3: Build query string using URLSearchParams
   const params = new URLSearchParams({
     category: category || 'general',
-    token: apiKey.trim()
+    token: apiKey
   });
   const endpoint = `${FINNHUB_NEWS_URL}?${params.toString()}`;
 
@@ -157,7 +165,7 @@ export async function fetchMarketNews(category = 'general', customApiKey = null)
   try {
     response = await fetch(endpoint);
   } catch (networkError) {
-    throw new Error('Network error: Unable to reach Finnhub API. Please check your internet connection.');
+    throw new Error('Network error: Unable to reach Finnhub API. Please check your internet connection or browser ad-blocker.');
   }
 
   // Step 5: Check HTTP status code

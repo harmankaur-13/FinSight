@@ -117,7 +117,7 @@ export default function Settings({
   initialTab = 'personal'
 }) {
   const navigate = useNavigate();
-  const { theme, setTheme } = useTheme();
+  const { themePreference, setTheme } = useTheme();
   const fileInputRef = useRef(null);
 
   const [searchParams] = useSearchParams();
@@ -156,7 +156,7 @@ export default function Settings({
       email: user?.email || '',
       userType: user?.userType || 'student',
       avatar: user?.avatar || '',
-      theme: theme || 'light',
+      theme: themePreference || 'light',
       currency: financialData?.commonProfile?.currency || stored.currency || 'INR',
       dateFormat: stored.dateFormat || 'DD/MM/YYYY',
       notifications: { ...stored.notifications },
@@ -192,7 +192,7 @@ export default function Settings({
         riskPreference: financialData?.commonProfile?.riskTolerance || stored.tech.riskPreference || 'Balanced / Moderate'
       }
     };
-  }, [user?.name, user?.email, user?.userType, user?.avatar, financialData, theme]);
+  }, [user?.name, user?.email, user?.userType, user?.avatar, financialData, themePreference]);
 
   const [savedSettings, setSavedSettings] = useState(initialSaved);
   const [formData, setFormData] = useState(initialSaved);
@@ -414,7 +414,7 @@ export default function Settings({
 
     try {
       // 1. Update theme if changed
-      if (formData.theme !== theme) {
+      if (formData.theme !== themePreference) {
         setTheme(formData.theme);
       }
 
@@ -865,7 +865,7 @@ export default function Settings({
             {/* Theme Preference */}
             <div className="settings-control-group">
               <label className="settings-section-label">Interface Theme</label>
-              <p className="settings-hint">Select between light and dark modes. Changes update instantly.</p>
+              <p className="settings-hint">Select between light, dark, and system modes. Changes update instantly.</p>
 
               <div className="settings-theme-selector">
                 <button
@@ -911,6 +911,27 @@ export default function Settings({
                   <div>
                     <h3 className="settings-theme-title">Dark Theme</h3>
                     <p className="settings-theme-sub">Matte charcoal interface with high-contrast text</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className={`settings-theme-card ${formData.theme === 'system' ? 'active' : ''}`}
+                  onClick={() => {
+                    handleTextChange('theme', 'system');
+                    setTheme('system');
+                  }}
+                >
+                  <div className="settings-theme-icon-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                      <line x1="8" y1="21" x2="16" y2="21" />
+                      <line x1="12" y1="17" x2="12" y2="21" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="settings-theme-title">System Default</h3>
+                    <p className="settings-theme-sub">Automatically adapts to your device OS appearance</p>
                   </div>
                 </button>
               </div>

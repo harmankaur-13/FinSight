@@ -120,13 +120,13 @@ describe('fetchMarketNews', () => {
 
   it('throws an error if API key is missing or blank', async () => {
     await expect(fetchMarketNews('general', '')).rejects.toThrow(
-      'Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file.'
+      'Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file or Vercel environment variables.'
     );
   });
 
   it('throws an error if API key is the default template placeholder', async () => {
     await expect(fetchMarketNews('general', 'your_finnhub_api_key_here')).rejects.toThrow(
-      'Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file.'
+      'Finnhub API key is missing. Add VITE_FINNHUB_API_KEY to your local .env file or Vercel environment variables.'
     );
   });
 
@@ -199,5 +199,32 @@ describe('fetchMarketNews', () => {
     expect(result[0].headline).toBe('Global markets hold steady');
     expect(result[0].source).toBe('Reuters');
     expect(result[0].url).toBe('https://reuters.com/article/1');
+  });
+
+  it('sanitizes API keys pasted with surrounding quotes or whitespace', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue([
+        {
+          id: 2,
+          category: 'general',
+          datetime: 1725667200,
+          headline: 'Sanitized key test',
+          summary: 'Summary text.',
+          source: 'Bloomberg',
+          url: 'https://bloomberg.com/2'
+        }
+      ])
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchMarketNews('general', '  "quoted_api_key_value"  ');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledUrl = fetchMock.mock.calls[0][0];
+    expect(calledUrl).toContain('token=quoted_api_key_value');
+    expect(calledUrl).not.toContain('%22');
+    expect(calledUrl).not.toContain('"');
   });
 });

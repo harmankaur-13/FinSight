@@ -554,6 +554,56 @@ export default function News({ initialArticles = null }) {
             </p>
           </div>
 
+          {/* Market Feed Status Banner (Clearly distinguishes Live API vs Fallback Archive) */}
+          {isLive ? (
+            <div className="news-feed-status-strip live" role="status" aria-live="polite">
+              <div className="news-status-indicator">
+                <span className="news-status-dot live" aria-hidden="true" />
+                <span className="news-status-label">Live API Dispatch</span>
+              </div>
+              <span className="news-status-sep" aria-hidden="true">•</span>
+              <span className="news-status-desc">
+                Connected to Finnhub Real-Time Market News Feed
+              </span>
+            </div>
+          ) : (
+            <div className="news-feed-status-strip fallback" role="region" aria-label="Market feed notice">
+              <div className="news-status-content">
+                <div className="news-status-header-line">
+                  <div className="news-status-indicator">
+                    <span className="news-status-dot fallback" aria-hidden="true" />
+                    <span className="news-status-label fallback">Curated Research Archive</span>
+                  </div>
+                  <span className="news-status-pill-offline">Offline Fallback</span>
+                </div>
+                <p className="news-status-message">
+                  {errorMessage || 'Displaying curated research archive and institutional benchmark dispatches.'}
+                </p>
+                {errorMessage && (errorMessage.includes('VITE_FINNHUB_API_KEY') || errorMessage.includes('missing')) && (
+                  <p className="news-status-hint">
+                    <strong>Deployment Tip:</strong> In Vercel, navigate to <em>Project Settings &rarr; Environment Variables</em>, add <code>VITE_FINNHUB_API_KEY</code>, and trigger a fresh deployment to inline the key into the production build.
+                  </p>
+                )}
+              </div>
+              <div className="news-status-actions">
+                <button
+                  type="button"
+                  className="btn-retry-feed"
+                  onClick={loadNews}
+                  disabled={isLoading}
+                  aria-label="Retry connecting to live market feed"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  <span>{isLoading ? 'Reconnecting...' : 'Retry Connection'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Toolbar: Category Tabs + Search/Sort Deck */}
           <div className="news-toolbar">
             {/* Category Filter Ribbon on Top */}
